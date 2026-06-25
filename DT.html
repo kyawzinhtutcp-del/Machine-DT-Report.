@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Next-Gen OEE & Smart Factory Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        /* Modern Design Tokens & Variables Engine */
+        :root[data-theme="light"] {
+            --bg-body: #eef2ff;
+            --bg-card: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --primary: #2563eb;
+            --primary-glow: rgba(37, 99, 235, 0.18);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --border: #dbeafe;
+            --input-bg: #f8fafc;
+            --header-grad: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            --card-shadow: 0 18px 45px -20px rgba(59, 130, 246, 0.18);
+        }
+
+        :root[data-theme="dark"] {
+            --bg-body: #071320;
+            --bg-card: #0f172a;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary: #60a5fa;
+            --primary-glow: rgba(96, 165, 250, 0.22);
+            --success: #34d399;
+            --warning: #fbbf24;
+            --danger: #fb923c;
+            --border: #17233e;
+            --input-bg: #111e33;
+            --header-grad: linear-gradient(135deg, #0f172a 0%, #111e3f 100%);
+            --card-shadow: 0 24px 70px -28px rgba(0, 0, 0, 0.55);
+        }
+
+        * { box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; margin: 0; padding: 0; transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, transform 0.2s ease; }
+        body { background: radial-gradient(circle at top left, rgba(96, 165, 250, 0.18), transparent 24%), radial-gradient(circle at bottom right, rgba(99, 102, 241, 0.14), transparent 18%), var(--bg-body); color: var(--text-main); padding: 24px; min-height: 100vh; }
+        
+        .container { max-width: 1840px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+        
+        /* Premium Header Design */
+        .glass-header { 
+            background: var(--header-grad);
+            color: #ffffff; 
+            padding: 22px 30px; 
+            border-radius: 16px; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            box-shadow: 0 10px 30px -10px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .header-title h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; display: flex; align-items: center; gap: 12px; }
+        .header-title p { font-size: 13px; color: #94a3b8; margin-top: 4px; }
+        
+        /* Right Side Controls (Day/Night + Sync Status) */
+        .header-controls { display: flex; align-items: center; gap: 16px; }
+        
+        .theme-toggle-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #fff;
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 16px;
+            transition: all 0.2s ease;
+        }
+        .theme-toggle-btn:hover { background: rgba(255, 255, 255, 0.2); transform: scale(1.05); }
+
+        .live-badge { display: flex; align-items: center; gap: 8px; font-size: 12px; background: rgba(16, 185, 129, 0.15); border: 1px solid var(--success); color: var(--success); padding: 8px 16px; border-radius: 30px; font-weight: 600; }
+        .live-dot { width: 8px; height: 8px; background-color: var(--success); border-radius: 50%; animation: pulse 1.5s infinite; }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        /* 💻 Tablet & PC Adaptive Grid System */
+        .dashboard-grid { 
+            display: grid; 
+            grid-template-columns: 440px 1fr; 
+            gap: 20px; 
+            align-items: start; 
+        }
+
+        /* 📱 Tablet Screen Engine Overwrite (Width < 1200px) */
+        @media (max-width: 1200px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr; /* Full width stacks vertically for tablets */
+            }
+            .filter-selectors-grid {
+                grid-template-columns: repeat(3, 1fr) !important; /* Balanced 3-column rows for tablets */
+            }
+        }
+        
+        @media (max-width: 680px) {
+            .filter-selectors-grid { grid-template-columns: 1fr !important; }
+            .glass-header { flex-direction: column; align-items: flex-start; gap: 16px; }
+            .header-controls { width: 100%; justify-content: space-between; }
+        }
+
+        /* Modern Card Structure */
+        .glass-card { background-color: var(--bg-card); border-radius: 24px; padding: 28px; border: 1px solid var(--border); box-shadow: var(--card-shadow); display: flex; flex-direction: column; gap: 22px; backdrop-filter: blur(20px); }
+        
+        .card-title { font-size: 12px; text-transform: uppercase; letter-spacing: 0.95px; font-weight: 700; color: var(--text-muted); display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+        .card-title i { color: var(--primary); font-size: 15px; }
+
+        /* Input Controls */
+        .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+        .full-width { grid-column: span 2; }
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        
+        label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        input, select, textarea { width: 100%; padding: 11px 14px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--text-main); font-weight: 600; background-color: var(--input-bg); outline: none; }
+        input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-glow); background-color: var(--bg-card); }
+        textarea { resize: vertical; height: 80px; }
+
+        /* Upload Zone Decorator */
+        .excel-drop-zone { border: 2px dashed var(--border); background: var(--input-bg); border-radius: 12px; padding: 20px; text-align: center; cursor: pointer; }
+        .excel-drop-zone:hover { border-color: var(--primary); background: var(--primary-glow); }
+        .excel-drop-zone i { font-size: 26px; color: var(--primary); margin-bottom: 8px; }
+        .excel-drop-zone p { font-size: 13px; font-weight: 700; }
+        .excel-drop-zone span { font-size: 11px; color: var(--text-muted); display: block; margin-top: 4px; }
+
+        /* Filter Panel Grid */
+        .filter-panel-box { background: var(--bg-card); padding: 24px; border-radius: 24px; border: 1px solid var(--border); box-shadow: var(--card-shadow); display: flex; flex-direction: column; gap: 18px; }
+        .filter-title { font-size: 12px; text-transform: uppercase; font-weight: 700; color: var(--primary); letter-spacing: 0.8px; display: flex; align-items: center; gap: 10px; }
+        .filter-selectors-grid { display: grid; grid-template-columns: repeat(3, minmax(210px, 1fr)); gap: 14px; }
+        .selected-filters-summary { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding-top: 14px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 13px; }
+        .selected-filters-summary span { font-weight: 700; color: var(--text-main); }
+        .downtime-summary { display: flex; flex-wrap: wrap; gap: 12px; padding: 16px 0 0; border-top: 1px solid var(--border); margin-top: 14px; }
+        .summary-pill { display: inline-flex; align-items: center; gap: 10px; padding: 11px 16px; border-radius: 16px; background: var(--input-bg); border: 1px solid var(--border); color: var(--text-main); font-weight: 700; }
+        .summary-pill strong { color: var(--primary); }
+        .summary-empty { color: var(--text-muted); font-size: 13px; }
+
+        .btn-outline-export { background: rgba(255,255,255,0.05); border: 1px solid rgba(148,163,184,0.18); color: var(--text-main); font-weight: 700; font-size: 12px; padding: 10px 16px; border-radius: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: transform 0.18s ease, background 0.18s ease; }
+        .btn-outline-export:hover { background: rgba(255,255,255,0.14); transform: translateY(-1px); }
+        .btn-pdf-export { border-color: rgba(251, 147, 188, 0.35); color: #f87171; }
+        .btn-pdf-export:hover { background: rgba(248, 113, 113, 0.14); }
+        .btn-image { border-color: rgba(96, 165, 250, 0.35); color: var(--primary); }
+        .btn-image:hover { background: rgba(96, 165, 250, 0.14); }
+        .export-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+        /* Premium Buttons */
+        .btn-glow { background: linear-gradient(135deg, var(--primary) 0%, #1d4ed8 100%); color: white; border: none; padding: 14px; font-size: 13px; font-weight: 700; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 12px var(--primary-glow); }
+        .btn-glow:hover { transform: translateY(-1px); filter: brightness(1.1); }
+        
+        .btn-outline-export { background: var(--input-bg); border: 1px solid var(--border); color: var(--text-main); font-weight: 700; font-size: 12px; padding: 8px 16px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+        .btn-outline-export:hover { background: var(--border); }
+        .btn-pdf-export { border-color: var(--danger); color: var(--danger); }
+        .btn-pdf-export:hover { background: rgba(239, 68, 68, 0.1); }
+
+        /* Table Architecture */
+        .table-wrapper { overflow-x: auto; max-height: 620px; overflow-y: auto; border: 1px solid var(--border); border-radius: 18px; background: var(--bg-card); }
+        table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; text-align: left; }
+        th { background-color: var(--input-bg); color: var(--text-main); padding: 16px 14px; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.55px; position: sticky; top: 0; z-index: 10; border-bottom: 1px solid var(--border); }
+        td { padding: 14px 14px; border-bottom: 1px solid var(--border); color: var(--text-main); font-weight: 500; vertical-align: middle; }
+        tr:hover td { background-color: var(--primary-glow); }
+
+        /* Micro Badges styling */
+        .badge { padding: 5px 10px; border-radius: 6px; font-size: 10px; font-weight: 800; display: inline-flex; align-items: center; text-transform: uppercase; }
+        .badge-line { background-color: var(--primary-glow); color: var(--primary); border: 1px solid var(--primary); }
+        .badge-rep { background-color: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid var(--danger); }
+        .badge-adj { background-color: rgba(245, 158, 11, 0.15); color: var(--warning); border: 1px solid var(--warning); }
+        .badge-oth { background-color: var(--border); color: var(--text-muted); }
+        
+        .code-box { font-family: monospace; font-weight: 700; color: var(--primary); background: var(--input-bg); padding: 3px 8px; border-radius: 4px; border: 1px solid var(--border); }
+        .text-min { font-weight: 700; color: var(--danger); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="glass-header">
+        <div class="header-title">
+            <h1><i class="fa-solid fa-industry"></i> Enterprise Packing OEE & Predictive Maintenance Hub</h1>
+            <p>Smart Matrix Auto-Sync • Real-Time Cascade Filtering Engine</p>
+        </div>
+        <div class="header-controls">
+            <button class="theme-toggle-btn" id="themeToggler" onclick="toggleDashboardTheme()" title="Toggle Day/Night Mode">
+                <i class="fa-solid fa-sun" id="themeIcon"></i>
+            </button>
+            <div class="live-badge" id="syncStatus">
+                <div class="live-dot" style="background-color: var(--text-muted);"></div>
+                <span>Excel Offline Matrix</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="left-panel">
+            <div class="glass-card">
+                <div class="card-title"><i class="fa-solid fa-file-excel"></i> 1. Import Master Matrix</div>
+                <div class="excel-drop-zone" onclick="document.getElementById('excelFile').click()">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <p id="uploadLabel">Click to Upload Master File</p>
+                    <span>Supports standard .xlsx & .xls spreadsheets</span>
+                </div>
+                <input type="file" id="excelFile" accept=".xlsx, .xls" style="display:none;" onchange="handleExcelImport(event)">
+            </div>
+
+            <div class="glass-card">
+                <div class="card-title"><i class="fa-solid fa-bolt"></i> Live Parser AI (Viber / Telegram)</div>
+                <textarea id="rawText" placeholder="စာသားများ ဒီမှာရိုက်ထည့်ပါ (ဥပမာ- L5A Metal Detector Belt ပြတ်လို့ပြင် = 25min)..." oninput="liveNlpParser()"></textarea>
+            </div>
+
+            <div class="glass-card">
+                <div class="card-title"><i class="fa-solid fa-square-poll-horizontal"></i> 2. Log Entry Configuration</div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Date Record</label>
+                        <input type="date" id="formDate">
+                    </div>
+                    <div class="form-group">
+                        <label>Shift Option</label>
+                        <select id="formShift">
+                            <option value="Shift A">Shift A</option>
+                            <option value="Shift B">Shift B</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Line No</label>
+                        <select id="formLineNo" onchange="syncFormMachineNames()"></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Machine No</label>
+                        <select id="formMachineNo">
+                            <option value="Any">Any</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option>
+                        </select>
+                    </div>
+                    <div class="form-group full-width">
+                        <label>Machine Name</label>
+                        <select id="formMachineName" onchange="syncFormParts()"></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Machine Part Item</label>
+                        <select id="formPartItem" onchange="syncFormErrorCode()"></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Error Code</label>
+                        <input type="text" id="formErrorCode" readonly style="background:var(--input-bg); font-weight:bold; color:var(--primary);">
+                    </div>
+                    <div class="form-group">
+                        <label>Downtime Type</label>
+                        <select id="formDTType">
+                            <option value="Repaired">Repaired</option>
+                            <option value="Adjustment">Adjustment</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Duration (Mins)</label>
+                        <input type="number" id="formDTMin" value="0">
+                    </div>
+                    <div class="form-group full-width">
+                        <label>Root Cause</label>
+                        <input type="text" id="formRootCause" placeholder="Mechanical/Electrical Root Cause Analysis">
+                    </div>
+                    <div class="form-group full-width">
+                        <label>Spare Parts Details</label>
+                        <input type="text" id="formSpareParts" placeholder="Spare part serial numbers code">
+                    </div>
+                    <div class="form-group full-width" style="margin-top: 4px;">
+                        <button class="btn-glow" onclick="commitLogToDatabase()"><i class="fa-solid fa-floppy-disk"></i> Commit Log to History</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="right-panel">
+            <div class="filter-panel-box">
+                <div class="filter-title"><i class="fa-solid fa-filter-list"></i> Cascade Multi-Level Dropdown List Box Filters</div>
+                <div class="filter-selectors-grid">
+                    <div class="form-group">
+                        <label>Date Filter</label>
+                        <input type="date" id="filterDate" onchange="executeMasterFilter()">
+                    </div>
+                    <div class="form-group">
+                        <label>Shift Filter</label>
+                        <select id="filterShift" onchange="executeMasterFilter()">
+                            <option value="All">All Shifts</option>
+                            <option value="Shift A">Shift A</option>
+                            <option value="Shift B">Shift B</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Line Filter</label>
+                        <select id="filterLine" onchange="cascadeFilterUpdateMachineNames(); executeMasterFilter();">
+                            <option value="All">All Lines</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Machine Name</label>
+                        <select id="filterMachineName" onchange="cascadeFilterUpdateMachineNos(); executeMasterFilter();">
+                            <option value="All">All Machines</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Machine No</label>
+                        <select id="filterMachineNo" onchange="executeMasterFilter()">
+                            <option value="All">All Nos</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Downtime Type</label>
+                        <select id="filterDTType" onchange="executeMasterFilter()">
+                            <option value="All">All Statuses</option>
+                            <option value="Repaired">Repaired</option>
+                            <option value="Adjustment">Adjustment</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <button class="btn-outline-export" style="font-size:11px; padding:4px 10px;" onclick="clearDateFilter()"><i class="fa-solid fa-rotate-left"></i> Reset Date Filter</button>
+                    <div class="selected-filters-summary" id="selectedFiltersSummary"><span>Active filters:</span> All records</div>
+                </div>
+                <div class="downtime-summary" id="downtimeSummary">
+                    <div class="summary-empty">Total downtime summaries appear here after log entries are added.</div>
+                </div>
+            </div>
+
+            <div class="glass-card" style="margin-top:20px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 12px; flex-wrap: wrap; gap:10px;">
+                    <div class="card-title" style="border:none; margin:0; padding:0;"><i class="fa-solid fa-database"></i> Live Database Record History Logs</div>
+                    <div class="export-actions">
+                        <button class="btn-outline-export" onclick="exportHistoryToExcel()"><i class="fa-solid fa-file-arrow-down"></i> Export Excel</button>
+                        <button class="btn-outline-export btn-pdf-export" onclick="exportHistoryToPdf()"><i class="fa-solid fa-file-pdf"></i> Export PDF</button>
+                        <button class="btn-outline-export btn-image" onclick="exportHistoryToImage()"><i class="fa-solid fa-image"></i> Export Image</button>
+                    </div>
+                </div>
+                
+                <div class="table-wrapper">
+                    <table id="historyTable">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Shift</th>
+                                <th>Line</th>
+                                <th>Mc No</th>
+                                <th>Machine Name</th>
+                                <th>Part Item</th>
+                                <th>Error Code</th>
+                                <th>Type</th>
+                                <th>Min</th>
+                                <th>Root Cause Analysis</th>
+                                <th>Spare Parts Logged</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Initialize default calendar configurations
+    document.getElementById('formDate').valueAsDate = new Date();
+
+    let globalSopDatabase = [];
+    let masterLogsDatabase = [
+        {
+            date: "2026-06-24",
+            shift: "Shift A",
+            lineNo: "Line 4",
+            machineNo: "C",
+            machineName: "Wrapping Machine (End Seal) (C)",
+            partItem: "Flavor Jam Jaw Jam (W)",
+            errorCode: "ENG/01004/2401",
+            dtType: "Repaired",
+            dtMin: "10",
+            rootCause: "Normal Tear & Wear",
+            spareParts: "None"
+        },
+        {
+            date: "2026-06-24",
+            shift: "Shift A",
+            lineNo: "Line 3",
+            machineNo: "B",
+            machineName: "Dispenser Oil (B)",
+            partItem: "Knife Adjustment (Oil)",
+            errorCode: "ENG/01003/1503",
+            dtType: "Repaired",
+            dtMin: "10",
+            rootCause: "Normal Tear & Wear",
+            spareParts: "None"
+        },
+        {
+            date: "2026-06-24",
+            shift: "Shift A",
+            lineNo: "Line 3",
+            machineNo: "A",
+            machineName: "Wrapping Machine (Long Seal) (A)",
+            partItem: "Film Guide (W)",
+            errorCode: "ENG/01003/2605",
+            dtType: "Repaired",
+            dtMin: "5",
+            rootCause: "Normal Tear & Wear",
+            spareParts: "None"
+        }
+    ];
+
+    const seedSopMatrix = [
+        { lineNo: "Line 3", machineName: "Channelizer", machineNo: "Any", partItem: "Conveyor (CN)", errorCode: "ENG/01002/0101" },
+        { lineNo: "Line 4", machineName: "Transfer Conveyor", machineNo: "Any", partItem: "Belt (TR)", errorCode: "ENG/01002/0201" },
+        { lineNo: "Line 5", machineName: "Metal Detector", machineNo: "A", partItem: "Belt (MD)", errorCode: "ENG/01002/0602" },
+        { lineNo: "Line 6", machineName: "X-Ray Machine", machineNo: "B", partItem: "Sensor Unit", errorCode: "ENG/01002/0901" }
+    ];
+
+    globalSopDatabase = [...seedSopMatrix];
+    refreshUiComponents();
+    executeMasterFilter();
+
+    // Core Theme Toggle Engine (Day / Night Shift Controller Switch)
+    function toggleDashboardTheme() {
+        const root = document.documentElement;
+        const icon = document.getElementById('themeIcon');
+        const currentTheme = root.getAttribute('data-theme');
+        
+        if (currentTheme === 'dark') {
+            root.setAttribute('data-theme', 'light');
+            icon.className = "fa-solid fa-moon";
+        } else {
+            root.setAttribute('data-theme', 'dark');
+            icon.className = "fa-solid fa-sun";
+        }
+    }
+
+    function handleExcelImport(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        document.getElementById('uploadLabel').innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Processing Workbook Matrix...`;
+        const reader = new FileReader();
+
+        reader.onload = function(e) {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+            const json = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+            
+            globalSopDatabase = [];
+            let currentLine = "", currentMacName = "", currentMacNo = "";
+
+            for (let i = 1; i < json.length; i++) {
+                let r = json[i];
+                if (!r || r.length === 0) continue;
+
+                let lineNo = (r[0] !== undefined && r[0] !== "") ? r[0].toString().trim() : currentLine;
+                let machineName = (r[1] !== undefined && r[1] !== "") ? r[1].toString().trim() : currentMacName;
+                let machineNo = (r[2] !== undefined && r[2] !== "") ? r[2].toString().trim() : currentMacNo;
+                let partItem = r[3] ? r[3].toString().trim() : "";
+                let errorCode = r[4] ? r[4].toString().trim() : "";
+
+                currentLine = lineNo; currentMacName = machineName; currentMacNo = machineNo;
+
+                if (partItem || errorCode) {
+                    globalSopDatabase.push({ lineNo, machineName, machineNo, partItem, errorCode });
+                }
+            }
+
+            refreshUiComponents();
+            const badge = document.getElementById('syncStatus');
+            badge.style.background = "rgba(16, 185, 129, 0.15)";
+            badge.style.color = "var(--success)";
+            badge.style.borderColor = "var(--success)";
+            badge.querySelector('.live-dot').style.backgroundColor = "var(--success)";
+            badge.querySelector('span').innerText = `Live Connected (${globalSopDatabase.length} Rows)`;
+            document.getElementById('uploadLabel').innerHTML = `<i class="fa-solid fa-circle-check" style="color:var(--success)"></i> Matrix successfully updated!`;
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function refreshUiComponents() {
+        const lineSelect = document.getElementById('formLineNo');
+        const filterLineSelect = document.getElementById('filterLine');
+        
+        const lines = [...new Set(globalSopDatabase.map(x => x.lineNo))];
+        lineSelect.innerHTML = "";
+        filterLineSelect.innerHTML = `<option value="All">All Lines</option>`;
+
+        lines.forEach(l => {
+            lineSelect.innerHTML += `<option value="${l}">${l}</option>`;
+            filterLineSelect.innerHTML += `<option value="${l}">${l}</option>`;
+        });
+
+        syncFormMachineNames();
+        cascadeFilterUpdateMachineNames();
+    }
+
+    function syncFormMachineNames() {
+        const line = document.getElementById('formLineNo').value;
+        const macSelect = document.getElementById('formMachineName');
+        macSelect.innerHTML = "";
+
+        const macs = [...new Set(globalSopDatabase.filter(x => x.lineNo === line).map(x => x.machineName))];
+        macs.forEach(m => { macSelect.innerHTML += `<option value="${m}">${m}</option>`; });
+        syncFormParts();
+    }
+
+    function syncFormParts() {
+        const line = document.getElementById('formLineNo').value;
+        const macName = document.getElementById('formMachineName').value;
+        const partSelect = document.getElementById('formPartItem');
+        partSelect.innerHTML = "";
+
+        const matches = globalSopDatabase.filter(x => x.lineNo === line && x.machineName === macName);
+        matches.forEach(m => { partSelect.innerHTML += `<option value="${m.partItem}">${m.partItem}</option>`; });
+
+        if (matches.length > 0) document.getElementById('formMachineNo').value = matches[0].machineNo;
+        syncFormErrorCode();
+    }
+
+    function syncFormErrorCode() {
+        const line = document.getElementById('formLineNo').value;
+        const macName = document.getElementById('formMachineName').value;
+        const part = document.getElementById('formPartItem').value;
+
+        const res = globalSopDatabase.find(x => x.lineNo === line && x.machineName === macName && x.partItem === part);
+        document.getElementById('formErrorCode').value = res ? res.errorCode : "-";
+    }
+
+    function cascadeFilterUpdateMachineNames() {
+        const lineVal = document.getElementById('filterLine').value;
+        const macNameSelect = document.getElementById('filterMachineName');
+        macNameSelect.innerHTML = `<option value="All">All Machines</option>`;
+
+        let dataPool = globalSopDatabase;
+        if (lineVal !== "All") dataPool = globalSopDatabase.filter(x => x.lineNo === lineVal);
+
+        const macs = [...new Set(dataPool.map(x => x.machineName))];
+        macs.forEach(m => { macNameSelect.innerHTML += `<option value="${m}">${m}</option>`; });
+
+        cascadeFilterUpdateMachineNos();
+    }
+
+    function cascadeFilterUpdateMachineNos() {
+        const lineVal = document.getElementById('filterLine').value;
+        const macNameVal = document.getElementById('filterMachineName').value;
+        const mcNoSelect = document.getElementById('filterMachineNo');
+        mcNoSelect.innerHTML = `<option value="All">All Nos</option>`;
+
+        let dataPool = globalSopDatabase;
+        if (lineVal !== "All") dataPool = dataPool.filter(x => x.lineNo === lineVal);
+        if (macNameVal !== "All") dataPool = dataPool.filter(x => x.machineName === macNameVal);
+
+        const nos = [...new Set(dataPool.map(x => x.machineNo))];
+        nos.forEach(n => { mcNoSelect.innerHTML += `<option value="${n}">${n}</option>`; });
+    }
+
+    function clearDateFilter() {
+        document.getElementById('filterDate').value = "";
+        executeMasterFilter();
+    }
+
+    function liveNlpParser() {
+        const raw = document.getElementById('rawText').value.trim().toLowerCase();
+        if(!raw) return;
+
+        let lineMatch = raw.match(/l\s*(\d+)/i) || raw.match(/line\s*(\d+)/i);
+        if(lineMatch) {
+            const opts = document.getElementById('formLineNo').options;
+            for(let i=0; i<opts.length; i++) {
+                if(opts[i].value.toLowerCase().includes(lineMatch[1])) {
+                    document.getElementById('formLineNo').selectedIndex = i;
+                    syncFormMachineNames();
+                    break;
+                }
+            }
+        }
+
+        let durMatch = raw.match(/=(\d+)/);
+        if(durMatch) document.getElementById('formDTMin').value = durMatch[1];
+
+        if(raw.includes("ပြင်") || raw.includes("repair")) document.getElementById('formDTType').value = "Repaired";
+        else if (raw.includes("ချိန်") || raw.includes("adjust")) document.getElementById('formDTType').value = "Adjustment";
+
+        for(let item of globalSopDatabase) {
+            if(item.partItem && raw.includes(item.partItem.toLowerCase().split(' ')[0])) {
+                document.getElementById('formMachineName').value = item.machineName;
+                syncFormParts();
+                document.getElementById('formPartItem').value = item.partItem;
+                syncFormErrorCode();
+                break;
+            }
+        }
+    }
+
+    function commitLogToDatabase() {
+        const log = {
+            date: document.getElementById('formDate').value,
+            shift: document.getElementById('formShift').value,
+            lineNo: document.getElementById('formLineNo').value,
+            machineNo: document.getElementById('formMachineNo').value,
+            machineName: document.getElementById('formMachineName').value,
+            partItem: document.getElementById('formPartItem').value,
+            errorCode: document.getElementById('formErrorCode').value,
+            dtType: document.getElementById('formDTType').value,
+            dtMin: document.getElementById('formDTMin').value,
+            rootCause: document.getElementById('formRootCause').value || "Normal Tear & Wear",
+            spareParts: document.getElementById('formSpareParts').value || "None"
+        };
+
+        masterLogsDatabase.unshift(log);
+        executeMasterFilter();
+
+        document.getElementById('rawText').value = "";
+        document.getElementById('formRootCause').value = "";
+        document.getElementById('formSpareParts').value = "";
+        document.getElementById('formDTMin').value = "0";
+    }
+
+    function executeMasterFilter() {
+        const dateF = document.getElementById('filterDate').value;
+        const shiftF = document.getElementById('filterShift').value;
+        const lineF = document.getElementById('filterLine').value;
+        const macNameF = document.getElementById('filterMachineName').value;
+        const mcNoF = document.getElementById('filterMachineNo').value;
+        const typeF = document.getElementById('filterDTType').value;
+
+        const tbody = document.querySelector('#historyTable tbody');
+        tbody.innerHTML = "";
+        const filteredLogs = [];
+
+        masterLogsDatabase.forEach(item => {
+            const matchDate = (dateF === "" || item.date === dateF);
+            const matchShift = (shiftF === "All" || item.shift === shiftF);
+            const matchLine = (lineF === "All" || item.lineNo === lineF);
+            const matchMacName = (macNameF === "All" || item.machineName === macNameF);
+            const matchMcNo = (mcNoF === "All" || item.machineNo === mcNoF);
+            const matchType = (typeF === "All" || item.dtType === typeF);
+
+            if (matchDate && matchShift && matchLine && matchMacName && matchMcNo && matchType) {
+                let badgeClass = item.dtType === "Repaired" ? "badge-rep" : (item.dtType === "Adjustment" ? "badge-adj" : "badge-oth");
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${item.date}</td>
+                    <td>${item.shift}</td>
+                    <td><span class="badge badge-line">${item.lineNo}</span></td>
+                    <td><strong>${item.machineNo}</strong></td>
+                    <td style="color:var(--primary); font-weight:600;">${item.machineName}</td>
+                    <td>${item.partItem}</td>
+                    <td><span class="code-box">${item.errorCode}</span></td>
+                    <td><span class="badge ${badgeClass}">${item.dtType}</span></td>
+                    <td class="text-min">${item.dtMin}m</td>
+                    <td>${item.rootCause}</td>
+                    <td>${item.spareParts}</td>
+                `;
+                tbody.appendChild(tr);
+                filteredLogs.push(item);
+            }
+        });
+        renderDowntimeSummary(filteredLogs);
+        updateSelectedFilters({ date: dateF, shift: shiftF, line: lineF, machineName: macNameF, machineNo: mcNoF, type: typeF });
+    }
+
+    function updateSelectedFilters(filters) {
+        const container = document.getElementById('selectedFiltersSummary');
+        if (!container) return;
+        const active = [];
+        if (filters.date) active.push(`Date: ${filters.date}`);
+        if (filters.shift && filters.shift !== 'All') active.push(filters.shift);
+        if (filters.line && filters.line !== 'All') active.push(filters.line);
+        if (filters.machineName && filters.machineName !== 'All') active.push(filters.machineName);
+        if (filters.machineNo && filters.machineNo !== 'All') active.push(`Machine No ${filters.machineNo}`);
+        if (filters.type && filters.type !== 'All') active.push(filters.type);
+        container.innerHTML = active.length ? `<span>Active filters:</span> ${active.join(' · ')}` : `<span>Active filters:</span> All records`;
+    }
+
+    function exportHistoryToImage() {
+        const element = document.querySelector('.right-panel');
+        if (!element) return alert('Unable to locate export section.');
+        const originalScroll = element.scrollTop;
+        element.scrollTop = 0;
+        html2canvas(element, { scale: 2, backgroundColor: null, useCORS: true }).then(canvas => {
+            element.scrollTop = originalScroll;
+            const link = document.createElement('a');
+            link.href = canvas.toDataURL('image/png');
+            link.download = `OEE_History_Filter_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.png`;
+            link.click();
+        }).catch(() => {
+            element.scrollTop = originalScroll;
+            alert('Unable to export image. Please try again.');
+        });
+    }
+
+    function renderDowntimeSummary(lines) {
+        const container = document.getElementById('downtimeSummary');
+        if (!container) return;
+
+        if (lines.length === 0) {
+            container.innerHTML = '<div class="summary-empty">No downtime records to summarize.</div>';
+            return;
+        }
+
+        const totals = lines.reduce((acc, item) => {
+            const minutes = Number(item.dtMin) || 0;
+            acc[item.lineNo] = (acc[item.lineNo] || 0) + minutes;
+            return acc;
+        }, {});
+
+        container.innerHTML = Object.entries(totals)
+            .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+            .map(([line, total]) => `<div class="summary-pill"><span>${line}</span><strong>${total}m</strong></div>`)
+            .join('');
+    }
+
+    function exportHistoryToExcel() {
+        if(masterLogsDatabase.length === 0) return alert("ဒေတာမရှိသေးပါဗျာ။");
+        let tabClone = document.getElementById('historyTable').cloneNode(true);
+        let a = document.createElement("a");
+        document.body.appendChild(a);
+        a.href = 'data:application/vnd.ms-excel;charset=utf-8,' + encodeURIComponent(tabClone.outerHTML);
+        a.download = `OEE_Log_Report_${new Date().toISOString().slice(0,10)}.xls`;
+        a.click();
+        document.body.removeChild(a);
+    }
+
+    function exportHistoryToPdf() {
+        if (masterLogsDatabase.length === 0) return alert("ထုတ်ယူရန် ဒေတာမှတ်တမ်း မရှိသေးပါဗျာ။");
+
+        const element = document.createElement('div');
+        element.style.padding = '20px';
+        element.style.background = '#ffffff';
+        element.style.color = '#0f172a';
+
+        const printDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+        const printTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+        element.innerHTML = `
+            <div style="border-bottom: 3px solid #0f172a; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end;">
+                <div>
+                    <h2 style="font-size: 22px; color: #0f172a; margin: 0; font-weight: 700; letter-spacing: -0.5px;">OEE & Predictive Maintenance History Log Report</h2>
+                    <p style="font-size: 12px; color: #64748b; margin: 4px 0 0 0;">Enterprise Packing Smart Factory Automation Logs</p>
+                </div>
+                <div style="text-align: right; font-size: 11px; color: #475569; font-weight: 600;">
+                    <div>Generated: <b>${printDate}</b></div>
+                    <div>Time Stamp: <b>${printTime}</b></div>
+                </div>
+            </div>
+            <div style="margin-bottom: 15px; font-size: 11px; color: #3b82f6; font-weight: 700;">
+                Total Logged Records: ${masterLogsDatabase.length} Rows
+            </div>
+        `;
+
+        const tableClone = document.getElementById('historyTable').cloneNode(true);
+        tableClone.style.width = '100%';
+        tableClone.style.fontSize = '10px';
+        tableClone.style.borderCollapse = 'collapse';
+        
+        tableClone.querySelectorAll('th').forEach(th => {
+            th.style.backgroundColor = '#0f172a';
+            th.style.color = '#ffffff';
+            th.style.padding = '8px 6px';
+            th.style.border = '1px solid #cbd5e1';
+        });
+
+        tableClone.querySelectorAll('td').forEach(td => {
+            td.style.padding = '6px';
+            td.style.border = '1px solid #cbd5e1';
+            td.style.color = '#1e293b';
+        });
+
+        element.appendChild(tableClone);
+
+        const opt = {
+            margin:       [10, 10, 10, 10],
+            filename:     `OEE_Factory_Report_${new Date().toISOString().slice(0,10)}.pdf`,
+            image:        { type: 'jpeg', quality: 0.98 },
+            html2canvas:  { scale: 2, useCORS: true, letterRendering: true },
+            jsPDF:        { unit: 'mm', format: 'a4', orientation: 'landscape' }
+        };
+
+        // Primary attempt using html2pdf
+        try {
+            html2pdf().set(opt).from(element).save().then(() => {
+                // success
+            }).catch(err => {
+                // fallback to html2canvas + jsPDF
+                console.warn('html2pdf failed, falling back to html2canvas+jsPDF', err);
+                fallbackPdfViaHtml2canvas(element);
+            });
+        } catch (e) {
+            console.warn('html2pdf threw error, using fallback', e);
+            fallbackPdfViaHtml2canvas(element);
+        }
+    }
+
+    function fallbackPdfViaHtml2canvas(element) {
+        html2canvas(element, { scale: 2, useCORS: true }).then(canvas => {
+            try {
+                const imgData = canvas.toDataURL('image/jpeg', 0.95);
+                const pdf = new jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+                const pageWidth = pdf.internal.pageSize.getWidth();
+                const pageHeight = pdf.internal.pageSize.getHeight();
+
+                const imgWidth = pageWidth;
+                const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+                if (imgHeight <= pageHeight) {
+                    pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, imgHeight);
+                } else {
+                    // scale down to fit in one page
+                    pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, pageHeight);
+                }
+
+                pdf.save(`OEE_Factory_Report_${new Date().toISOString().slice(0,10)}.pdf`);
+            } catch (err) {
+                console.error('Fallback PDF generation failed', err);
+                alert('PDF export failed. Try exporting as Image instead.');
+            }
+        }).catch(err => {
+            console.error('html2canvas failed for PDF fallback', err);
+            alert('PDF export failed. Try exporting as Image instead.');
+        });
+    }
+</script>
+</body>
+</html>
